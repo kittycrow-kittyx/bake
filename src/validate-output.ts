@@ -13,12 +13,15 @@ export function validateLoweredSource(original: ts.Program, sources: readonly Lo
   const canonical = (file: string): string => host.getCanonicalFileName(path.resolve(file));
   const lowered = new Map(sources.map(source => [canonical(source.original), source.text]));
   const originalRead = host.readFile.bind(host);
-  const originalGet = host.getSourceFile.bind(host);
-  host.readFile = file => lowered.get(canonical(file)) ?? originalRead(file);
-  host.getSourceFile = (file, languageVersion, onError, shouldCreateNewSourceFile) => {
+  // TypeScript's CompilerHost.getSourceFile delegates to readFile. Its readFile
+  // contract requires undefined for missing files (including resolution probes).
+  host.readFile = (file: string): ReturnType<ts.CompilerHost["readFile"]> => {
     const text = lowered.get(canonical(file)) ?? null;
-    if (text === null) return originalGet(file, languageVersion, onError, shouldCreateNewSourceFile);
-    return ts.createSourceFile(file, text, languageVersion, true);
+    if (text !== null) return text;
+    // Preserve the external CompilerHost missing-file sentinel; an empty string
+    // would incorrectly turn a missing source or package into a present file.
+    //@cg-expect-error
+    return originalRead(file);
   };
   // Reusing original file identities keeps module resolution and project-relative
   // declarations intact, while every transformed module is reparsed from its text.

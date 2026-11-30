@@ -21,3 +21,5 @@
 - [core/intrinsics](modules/core/intrinsics.md)
 - [checked](modules/checked.md)
 - [AST construction](modules/ast.md)
+
+- [Emitted-source validation](modules/validate-output.md)

@@ -158,8 +158,8 @@ export function lowerSourceFile(
       // The original iterator's binding type is authoritative. Indexed access adds
       // undefined under noUncheckedIndexedAccess even inside this bounded loop.
       // Use that exact type, including any declared undefined union, not NonNullable.
-      const iterationType = checker.typeToTypeNode(checker.getTypeAtLocation(declarationName), declarationName, ts.NodeBuilderFlags.NoTruncation);
-      if (!iterationType) {
+      const iterationType = checker.typeToTypeNode(checker.getTypeAtLocation(declarationName), declarationName, ts.NodeBuilderFlags.NoTruncation) ?? null;
+      if (iterationType === null) {
         diagnostics.push(diagnosticAt(root, node, "BK4101", "error", "Cannot preserve the original iterator binding type.", "Use a statically expressible iterator element type."));
         return null;
       }
