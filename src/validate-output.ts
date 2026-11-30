@@ -10,20 +10,21 @@ interface LoweredSource {
 /** Convert checker-synthesised absolute type imports to relocatable module references. */
 export function relocateTypeImports(source: ts.SourceFile, sourceRoot: string): ts.SourceFile {
   const transformer: ts.TransformerFactory<ts.SourceFile> = context => {
-    const visit: ts.Visitor = node => {
-      if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
-        const specifier = node.argument.literal.text;
-        const withinRoot = path.relative(sourceRoot, specifier);
-        // Relative layout is preserved by Bake. External declaration types retain
-        // their own package resolution; only imports inside the source tree move.
-        if (path.isAbsolute(specifier) && !withinRoot.startsWith("..") && !path.isAbsolute(withinRoot)) {
-          const relative = path.relative(path.dirname(source.fileName), specifier).split(path.sep).join("/");
-          const moduleName = relative.startsWith(".") ? relative : "./" + relative;
-          const argument = context.factory.createLiteralTypeNode(context.factory.createStringLiteral(moduleName));
-          return ts.visitEachChild(node, child => child === node.argument ? argument : visit(child), context);
-        }
+    const visit = (node: ts.Node): ts.Node => {
+      if (!ts.isImportTypeNode(node) || !ts.isLiteralTypeNode(node.argument) || !ts.isStringLiteral(node.argument.literal)) {
+        return ts.visitEachChild(node, visit, context);
       }
-      return ts.visitEachChild(node, visit, context);
+      const specifier = node.argument.literal.text;
+      const withinRoot = path.relative(sourceRoot, specifier);
+      // Relative layout is preserved by Bake. External declaration types retain
+      // their own package resolution; only imports inside the source tree move.
+      if (!path.isAbsolute(specifier) || withinRoot.startsWith("..") || path.isAbsolute(withinRoot)) {
+        return ts.visitEachChild(node, visit, context);
+      }
+      const relative = path.relative(path.dirname(source.fileName), specifier).split(path.sep).join("/");
+      const moduleName = relative.startsWith(".") ? relative : "./" + relative;
+      const argument = context.factory.createLiteralTypeNode(context.factory.createStringLiteral(moduleName));
+      return ts.visitEachChild(node, child => child === node.argument ? argument : visit(child), context);
     };
     return root => ts.visitEachChild(root, visit, context);
   };
