@@ -7,7 +7,7 @@ import { lowerNativeClang } from "./clang-native";
 import { createBakeCoreEngine } from "./core-engine";
 import { formatDiagnostic } from "./diagnostics";
 import { lowerSourceFile } from "./lower";
-import { validateLoweredSource } from "./validate-output";
+import { validateLoweredSource, relocateTypeImports } from "./validate-output";
 import { BAGUETTE_TARGET_COMMIT, BAGUETTE_TARGET_VERSION, DEFAULT_BAKE_TARGET, isNativeTarget, parseBakeTarget } from "./target";
 import type { BakeConfig, BakeDiagnostic, BakeResult } from "./types";
 
@@ -90,7 +90,8 @@ export function bake(config: BakeConfig): BakeResult {
   const commonRoot = commonDirectory(files.map(file => path.dirname(file.fileName)));
   const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: false });
 
-  const outputs: Array<{ path: string; original: string; text: string }> = [];
+  const outputRoot = path.resolve(root, config.outDir);
+  const outputs: Array<{ path: string; text: string }> = [];
   const nativeIntrinsics: Array<{ file: string; required: readonly string[] }> = [];
   for (const source of files) {
     diagnostics.push(...analyseSourceFile(root, source, program, checker, core, target));
@@ -112,15 +113,14 @@ export function bake(config: BakeConfig): BakeResult {
     }
     outputs.push({
       path: outputPathFor(source, root, config.outDir, commonRoot),
-      original: source.fileName,
-      text: printer.printFile(native ? native.sourceFile : lowered.sourceFile)
+      text: printer.printFile(relocateTypeImports(native ? native.sourceFile : lowered.sourceFile, commonRoot))
     });
   }
 
-  // Reparse printed text with the original strict compiler options before success,
+  // Reparse printed text at the generated paths with the original strict options before success,
   // even for validate-only. Do not publish a manifest for invalid transformations.
   if (!diagnostics.some(diagnostic => diagnostic.severity === "error")) {
-    for (const diagnostic of validateLoweredSource(program, outputs)) {
+    for (const diagnostic of validateLoweredSource(program, outputRoot, outputs)) {
       const normalised = normaliseTypeScriptDiagnostic(root, diagnostic);
       diagnostics.push({ ...normalised, severity: "error", message: "Lowered output: " + normalised.message });
     }
@@ -131,7 +131,6 @@ export function bake(config: BakeConfig): BakeResult {
   const success = !hasErrors && !(config.failOnWarnings && hasWarnings);
 
   if (!config.validateOnly && success) {
-    const outputRoot = path.resolve(root, config.outDir);
     for (const output of outputs) {
       fs.mkdirSync(path.dirname(output.path), { recursive: true });
       fs.writeFileSync(output.path, output.text, "utf8");

@@ -418,3 +418,25 @@ test("strict generated iteration preserves generic and nullable element types", 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("strict lowering keeps inferred imported element types inside the emitted graph", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bake-relocate-type-"));
+  try {
+    const project = path.join(root, "tsconfig.json");
+    fs.writeFileSync(project, JSON.stringify({
+      compilerOptions: { strict: true, noUncheckedIndexedAccess: true, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", types: [] },
+      files: ["input.ts"]
+    }));
+    fs.writeFileSync(path.join(root, "model.ts"), "export interface Item { value: number; }\nexport function items(): Item[] { return [{ value: 1 }]; }\n");
+    fs.writeFileSync(path.join(root, "input.ts"), "import { items } from './model.js';\nexport function sum(): number { let total = 0; for (const item of items()) total += item.value; return total; }\n");
+    const result = bake({ ...DEFAULT_BAKE_SETTINGS, project, outDir: "out", validateOnly: false, failOnWarnings: true, engine: "host" });
+    assert.equal(result.success, true, JSON.stringify(result.diagnostics));
+    const generated = ts.createProgram([path.join(root, "out", "input.ts")], {
+      strict: true, noUncheckedIndexedAccess: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, rootDir: path.join(root, "out"), types: []
+    });
+    assert.equal(ts.getPreEmitDiagnostics(generated).length, 0);
+    assert.ok(!fs.readFileSync(path.join(root, "out", "input.ts"), "utf8").includes(root));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
