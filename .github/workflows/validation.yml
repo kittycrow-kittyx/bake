@@ -22,9 +22,11 @@ jobs:
         working-directory: bake
         run: bun run guards
       - name: Type-check lowerer
+        if: ${{ success() || failure() }}
         working-directory: bake
         run: bun run check
       - name: Test lowerer
+        if: ${{ success() || failure() }}
         working-directory: bake
         run: bun run test
   wasm:

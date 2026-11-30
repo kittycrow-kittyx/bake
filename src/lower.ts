@@ -155,6 +155,14 @@ export function lowerSourceFile(
       const declarationList = node.initializer as ts.VariableDeclarationList;
       const declaration = required(declarationList.declarations[0] ?? null);
       const declarationName = declaration.name as ts.Identifier;
+      // The original iterator's binding type is authoritative. Indexed access adds
+      // undefined under noUncheckedIndexedAccess even inside this bounded loop.
+      // Use that exact type, including any declared undefined union, not NonNullable.
+      const iterationType = checker.typeToTypeNode(checker.getTypeAtLocation(declarationName), declarationName, ts.NodeBuilderFlags.NoTruncation);
+      if (!iterationType) {
+        diagnostics.push(diagnosticAt(root, node, "BK4101", "error", "Cannot preserve the original iterator binding type.", "Use a statically expressible iterator element type."));
+        return null;
+      }
       changed = true;
       const id = serial++;
       const arrayName = factory.createUniqueName(`__bake_array_${id}`);
@@ -173,7 +181,7 @@ export function lowerSourceFile(
       const itemDeclaration = factory.createVariableStatement(
         [],
         factory.createVariableDeclarationList([
-          initialisedVariable(declarationName, factory.createElementAccessExpression(arrayName, indexName), declaration.type ?? null)
+          initialisedVariable(declarationName, factory.createAsExpression(factory.createElementAccessExpression(arrayName, indexName), iterationType), declaration.type ?? null)
         ], declarationList.flags)
       );
       const originalBody = ts.visitNode(node.statement, visitor, ts.isStatement);

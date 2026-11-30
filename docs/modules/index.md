@@ -13,3 +13,5 @@
 | Actions | `BAKE_ACTION_NONE`, `BAKE_ACTION_ERROR`, `BAKE_ACTION_WARNING`, `BAKE_ACTION_LOWER` |
 | Diagnostic constants | `BAKE_DIAGNOSTIC_NONE`, `BAKE_DIAGNOSTIC_ANY`, `BAKE_DIAGNOSTIC_UNKNOWN`, `BAKE_DIAGNOSTIC_DYNAMIC_IMPORT`, `BAKE_DIAGNOSTIC_AMBIENT_RUNTIME`, `BAKE_DIAG_EXTERNAL_IMPORT`, `BAKE_DIAGNOSTIC_ASYNC_CLOSURE`, `BAKE_DIAGNOSTIC_GENERATOR`, `BAKE_DIAGNOSTIC_EXCEPTION`, `BAKE_DIAGNOSTIC_UNSAFE_LOWERING` |
 | Flags | `BAKE_FLAG_IMPURE`, `BAKE_FLAG_UNDEFINED_SENSITIVE`, `BAKE_FLAG_AWAIT`, `BAKE_FLAG_NOT_ARRAY_LIKE`, `BAKE_FLAG_UNSUPPORTED_INITIALIZER`, `BAKE_FLAG_UNSUPPORTED_BINDING` |
+
+Before success, Bake reparses and type-checks every printed source in a virtual project with the original source identities and compiler options. This is also mandatory for validate-only. Output diagnostics prevent publication of the generated manifest and sources. The target backend remains authoritative for additional ABI and code-generation checks.

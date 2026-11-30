@@ -374,3 +374,47 @@ test("rust rejects the same unsafe constructs as clang", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("strict generated iteration preserves generic and nullable element types", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bake-strict-iteration-"));
+  try {
+    const project = path.join(root, "tsconfig.json");
+    fs.writeFileSync(project, JSON.stringify({
+      compilerOptions: { strict: true, noUncheckedIndexedAccess: true, target: "ES2022", module: "ESNext", types: [] },
+      files: ["input.ts"]
+    }));
+    fs.writeFileSync(path.join(root, "input.ts"), [
+      "export function first<T>(values: readonly T[]): T | null {",
+      "  for (const value of values) return value;",
+      "  return null;",
+      "}",
+      "export function nullable(values: readonly (number | undefined)[]): number | undefined {",
+      "  for (const value of values) return value;",
+      "  return undefined;",
+      "}",
+      "export function sum(values: readonly number[]): number {",
+      "  let total = 0;",
+      "  for (const value of values) total += value;",
+      "  return total;",
+      "}"
+    ].join("\n"));
+    const result = bake({ ...DEFAULT_BAKE_SETTINGS, project, outDir: "out", validateOnly: false, failOnWarnings: true, engine: "host" });
+    assert.equal(result.success, true, JSON.stringify(result.diagnostics));
+    const output = path.join(root, "out", "input.ts");
+    const generated = ts.createProgram([output], {
+      strict: true, noUncheckedIndexedAccess: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, types: []
+    });
+    assert.equal(ts.getPreEmitDiagnostics(generated).length, 0);
+    const printed = fs.readFileSync(output, "utf8");
+    assert.match(printed, /as T/);
+    assert.match(printed, /as number \| undefined/);
+    const original: { first(values: number[]): number | null; sum(values: number[]): number } = await import(path.join(root, "input.ts"));
+    const lowered: typeof original = await import(output);
+    for (const values of [[], [0], [1, 2, 3], Array<number>(2)]) {
+      assert.equal(lowered.first(values), original.first(values));
+      assert.equal(lowered.sum(values), original.sum(values));
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
