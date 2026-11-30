@@ -29,7 +29,7 @@ function targetAfter(args: string[]): BakeTarget {
 }
 
 function usage(): string {
-  return `Bake 1.0.2\n\nUsage:\n  bake [--project tsconfig.json] [--out-dir build/bake]\n       [--validate-only] [--report bake-report.json] [--fail-on-warnings]\n       [--engine auto|host]\n       [--target wasm|clang|rust]\n\nBake pre-compiles TypeScript into the deterministic subset accepted by\nBaguette by default (--target=wasm). --target=clang and --target=rust prepare the same\nfreestanding TypeScript subset for Croissant and Crust respectively. Bake runs directly on Bun.\n`;
+  return `Bake 1.0.3\n\nUsage:\n  bake [--project tsconfig.json] [--out-dir build/bake]\n       [--validate-only] [--report bake-report.json] [--fail-on-warnings]\n       [--engine auto|host]\n       [--target wasm|clang|rust]\n\nBake pre-compiles TypeScript into the deterministic subset accepted by\nBaguette by default (--target=wasm). --target=clang and --target=rust prepare the same\nfreestanding TypeScript subset for Croissant and Crust respectively. Bake runs directly on Bun.\n`;
 }
 
 function parseArgs(args: string[]): BakeConfig {

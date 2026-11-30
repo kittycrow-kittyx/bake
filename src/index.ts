@@ -159,7 +159,7 @@ export function bake(config: BakeConfig): BakeResult {
     fs.writeFileSync(manifestPath, JSON.stringify({
       schema: 1,
       tool: "Bake",
-      version: "1.0.2",
+      version: "1.0.3",
       engine: core.implementation,
       coreAbi: core.version,
       target: target === "wasm"
@@ -179,7 +179,7 @@ export function bake(config: BakeConfig): BakeResult {
     fs.mkdirSync(path.dirname(reportPath), { recursive: true });
     fs.writeFileSync(reportPath, JSON.stringify({
       tool: "Bake",
-      version: "1.0.2",
+      version: "1.0.3",
       engine: core.implementation,
       coreAbi: core.version,
       target: target === "wasm"

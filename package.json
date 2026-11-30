@@ -1,6 +1,6 @@
 {
   "name": "@kitty-crow/bake",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Lower TypeScript into deterministic subsets for Baguette, Croissant and Crust.",
   "license": "MIT",
   "author": {
