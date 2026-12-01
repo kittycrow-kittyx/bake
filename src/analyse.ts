@@ -70,20 +70,28 @@ function errorCode(core: BakeCoreEngine, fact: number): string | null {
 /** A numeric catch has a concrete payload only when all paths in its closed try are statically known. */
 function numericLocalCatch(binding: ts.VariableDeclaration, checker: ts.TypeChecker): boolean {
   const clause = binding.parent;
-  if (!ts.isCatchClause(clause) || !ts.isTryStatement(clause.parent) || clause.parent.finallyBlock) return false;
+  if (!ts.isCatchClause(clause)) return false;
+  const owner = clause.parent;
+  if (!ts.isTryStatement(owner) || (owner.finallyBlock ?? null) !== null) return false;
   const primitive = (node: ts.Expression): boolean => ts.isNumericLiteral(node) ||
     ts.isStringLiteral(node) || (ts.isIdentifier(node) && Boolean(checker.getTypeAtLocation(node).flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike))) ||
     (ts.isBinaryExpression(node) && primitive(node.left) && primitive(node.right));
   const statement = (node: ts.Statement): boolean => {
     if (ts.isBlock(node)) return node.statements.every(statement);
-    if (ts.isIfStatement(node)) return primitive(node.expression) && statement(node.thenStatement) &&
-      (!node.elseStatement || statement(node.elseStatement));
+    if (ts.isIfStatement(node)) {
+      const alternate = node.elseStatement ?? null;
+      return primitive(node.expression) && statement(node.thenStatement) &&
+        (alternate === null || statement(alternate));
+    }
     if (ts.isThrowStatement(node)) return ts.isNumericLiteral(node.expression);
-    if (ts.isReturnStatement(node)) return !node.expression || primitive(node.expression);
+    if (ts.isReturnStatement(node)) {
+      const expression = node.expression ?? null;
+      return expression === null || primitive(expression);
+    }
     if (ts.isExpressionStatement(node)) return primitive(node.expression);
     return ts.isEmptyStatement(node);
   };
-  return clause.parent.tryBlock.statements.every(statement);
+  return owner.tryBlock.statements.every(statement);
 }
 
 export function analyseSourceFile(
