@@ -108,6 +108,27 @@ test("passes Baguette-supported try and throw syntax through unchanged", () => {
   }
 });
 
+test("recognises numeric payloads only in closed local catches", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bake-local-catch-"));
+  try {
+    fs.writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, target: "ES2022", module: "ESNext", types: [] },
+      files: ["input.ts"]
+    }));
+    fs.writeFileSync(path.join(root, "input.ts"),
+      'export function caught(value: number): number { try { if (value < 0) throw 17; return value; } catch (error) { return typeof error === "number" ? error : 0; } }');
+    const result = bake({ ...DEFAULT_BAKE_SETTINGS, project: path.join(root, "tsconfig.json"), outDir: "out", validateOnly: false, failOnWarnings: false });
+    assert.equal(result.success, true);
+    assert.match(fs.readFileSync(path.join(root, "out", "input.ts"), "utf8"), /catch \(error\)/);
+    fs.writeFileSync(path.join(root, "input.ts"),
+      'export function caught(value: number): number { try { if (value < 0) throw new Error("bad"); return value; } catch (error) { return 0; } }');
+    const unsafe = bake({ ...DEFAULT_BAKE_SETTINGS, project: path.join(root, "tsconfig.json"), outDir: "out2", validateOnly: true, failOnWarnings: false });
+    assert.ok(unsafe.diagnostics.some(item => item.code === "BK1002"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects any and reports unsupported native features", () => {
   const result = bake({ ...DEFAULT_BAKE_SETTINGS,
     project: path.join(fixtureRoot, "unsupported", "tsconfig.json"),
