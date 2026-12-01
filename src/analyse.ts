@@ -67,6 +67,25 @@ function errorCode(core: BakeCoreEngine, fact: number): string | null {
   return bakeDiagnosticCode(bakeDecisionDiagnostic(decision));
 }
 
+/** A numeric catch has a concrete payload only when all paths in its closed try are statically known. */
+function numericLocalCatch(binding: ts.VariableDeclaration, checker: ts.TypeChecker): boolean {
+  const clause = binding.parent;
+  if (!ts.isCatchClause(clause) || !ts.isTryStatement(clause.parent) || clause.parent.finallyBlock) return false;
+  const primitive = (node: ts.Expression): boolean => ts.isNumericLiteral(node) ||
+    ts.isStringLiteral(node) || (ts.isIdentifier(node) && Boolean(checker.getTypeAtLocation(node).flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike))) ||
+    (ts.isBinaryExpression(node) && primitive(node.left) && primitive(node.right));
+  const statement = (node: ts.Statement): boolean => {
+    if (ts.isBlock(node)) return node.statements.every(statement);
+    if (ts.isIfStatement(node)) return primitive(node.expression) && statement(node.thenStatement) &&
+      (!node.elseStatement || statement(node.elseStatement));
+    if (ts.isThrowStatement(node)) return ts.isNumericLiteral(node.expression);
+    if (ts.isReturnStatement(node)) return !node.expression || primitive(node.expression);
+    if (ts.isExpressionStatement(node)) return primitive(node.expression);
+    return ts.isEmptyStatement(node);
+  };
+  return clause.parent.tryBlock.statements.every(statement);
+}
+
 export function analyseSourceFile(
   root: string,
   source: ts.SourceFile,
@@ -86,6 +105,7 @@ export function analyseSourceFile(
 
   const checkBinding = (node: ts.ParameterDeclaration | ts.VariableDeclaration | ts.PropertyDeclaration): void => {
     if (!ts.isIdentifier(node.name)) return;
+    if (target === "wasm" && ts.isVariableDeclaration(node) && numericLocalCatch(node, checker)) return;
     const type = checker.getTypeAtLocation(node.name);
     const name = node.name;
     if (type.flags & ts.TypeFlags.Any) {
